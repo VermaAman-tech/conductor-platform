@@ -1,0 +1,25 @@
+{
+    "name": "@conductor/realtime",
+    "version": "1.0.0",
+    "main": "dist/index.js",
+    "scripts": {
+        "dev": "tsx watch src/index.ts",
+        "build": "tsc",
+        "start": "node dist/index.js"
+    },
+    "dependencies": {
+        "socket.io": "^4.6.1",
+        "@socket.io/redis-adapter": "^8.2.1",
+        "ioredis": "^5.3.2",
+        "mongodb": "^5.8.0",
+        "dotenv": "^16.3.1",
+        "@conductor/database": "workspace:*",
+        "jsonwebtoken": "^9.0.2"
+    },
+    "devDependencies": {
+        "@types/node": "^20.10.8",
+        "@types/jsonwebtoken": "^9.0.5",
+        "typescript": "^5.3.3",
+        "tsx": "^4.7.0"
+    }
+}

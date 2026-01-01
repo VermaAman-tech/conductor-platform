@@ -1,0 +1,30 @@
+FROM node:20-alpine AS deps
+WORKDIR /app
+
+COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml ./
+COPY apps/remix-app/package.json ./apps/remix-app/
+
+RUN npm install -g pnpm && pnpm install --frozen-lockfile
+
+FROM node:20-alpine AS builder
+WORKDIR /app
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY apps/remix-app ./apps/remix-app
+COPY package.json pnpm-workspace.yaml ./
+
+RUN cd apps/remix-app && npm run build
+
+FROM node:20-alpine AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+COPY --from=builder /app/apps/remix-app/build ./build
+COPY --from=builder /app/apps/remix-app/public ./public
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/apps/remix-app/package.json ./
+
+EXPOSE 3000
+
+CMD ["npm", "start"]

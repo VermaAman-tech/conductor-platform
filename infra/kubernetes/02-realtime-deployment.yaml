@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: conductor-realtime
+  namespace: conductor
+  labels:
+    app: conductor-realtime
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: conductor-realtime
+  template:
+    metadata:
+      labels:
+        app: conductor-realtime
+    spec:
+      containers:
+      - name: realtime
+        image: your-registry/conductor-realtime:latest
+        ports:
+        - containerPort: 4001
+          name: websocket
+        env:
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: conductor-secrets
+              key: redis-url
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: conductor-secrets
+              key: jwt-secret
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: conductor-secrets
+              key: database-url
+        envFrom:
+        - configMapRef:
+            name: conductor-config
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "200m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: conductor-realtime
+  namespace: conductor
+spec:
+  selector:
+    app: conductor-realtime
+  ports:
+  - port: 80
+    targetPort: 4001
+    protocol: TCP
+    name: websocket
+  type: ClusterIP

@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// USERS & AUTHENTICATION
+// ============================================
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String?
+  passwordHash String?  @map("password_hash")
+  avatar       String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  
+  // Relations
+  workspaces   WorkspaceMember[]
+  messages     Message[]
+  sessions     UserSession[]
+  
+  @@map("users")
+}
+
+model UserSession {
+  id           String   @id @default(uuid())
+  userId       String   @map("user_id")
+  refreshToken String   @unique @map("refresh_token")
+  expiresAt    DateTime @map("expires_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@map("user_sessions")
+}
+
+// ============================================
+// WORKSPACES
+// ============================================
+
+model Workspace {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  ownerId   String   @map("owner_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  
+  // Relations
+  members      WorkspaceMember[]
+  liveSessions LiveSession[]
+  documents    Document[]
+  
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  id          String   @id @default(uuid())
+  workspaceId String   @map("workspace_id")
+  userId      String   @map("user_id")
+  role        String   @default("member") // admin, editor, viewer
+  joinedAt    DateTime @default(now()) @map("joined_at")
+  
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@map("workspace_members")
+}
+
+// ============================================
+// REAL-TIME COLLABORATION
+// ============================================
+
+model LiveSession {
+  id          String    @id @default(uuid())
+  workspaceId String    @map("workspace_id")
+  topic       String?
+  type        String    @default("chat") // chat, whiteboard, video, code
+  startedAt   DateTime  @default(now()) @map("started_at")
+  endedAt     DateTime? @map("ended_at")
+  
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  messages  Message[]
+  
+  @@index([workspaceId])
+  @@map("live_sessions")
+}
+
+model Message {
+  id        BigInt   @id @default(autoincrement())
+  sessionId String   @map("session_id")
+  userId    String   @map("user_id")
+  content   String
+  type      String   @default("text") // text, image, file, system
+  meta      Json?
+  createdAt DateTime @default(now()) @map("created_at")
+  
+  session LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([sessionId])
+  @@index([userId])
+  @@map("messages")
+}
+
+// ============================================
+// DOCUMENTS
+// ============================================
+
+model Document {
+  id          String    @id @default(uuid())
+  workspaceId String    @map("workspace_id")
+  title       String
+  content     String?   @db.Text
+  type        String    @default("doc") // doc, code, whiteboard
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  @@index([workspaceId])
+  @@map("documents")
+}
+
+// ============================================
+// EVENTS & ANALYTICS
+// ============================================
+
+model Event {
+  id        BigInt   @id @default(autoincrement())
+  type      String
+  userId    String?  @map("user_id")
+  payload   Json
+  createdAt DateTime @default(now()) @map("created_at")
+  
+  @@index([type, createdAt])
+  @@index([userId])
+  @@map("events")
+}
+
+// ============================================
+// BACKGROUND JOBS
+// ============================================
+
+model Job {
+  id          String    @id @default(uuid())
+  type        String    // video_transcode, email_send, etc.
+  status      String    @default("pending") // pending, processing, completed, failed
+  payload     Json
+  result      Json?
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(3) @map("max_attempts")
+  error       String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  completedAt DateTime? @map("completed_at")
+  
+  @@index([status, createdAt])
+  @@index([type])
+  @@map("jobs")
+}
+
+// ============================================
+// FILE STORAGE
+// ============================================
+
+model File {
+  id           String   @id @default(uuid())
+  workspaceId  String?  @map("workspace_id")
+  userId       String   @map("user_id")
+  filename     String
+  originalName String   @map("original_name")
+  mimeType     String   @map("mime_type")
+  size         BigInt
+  s3Key        String   @map("s3_key")
+  url          String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  
+  @@index([workspaceId])
+  @@index([userId])
+  @@map("files")
+}

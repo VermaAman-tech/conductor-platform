@@ -1,0 +1,32 @@
+{
+    "name": "conductor-platform",
+    "version": "1.0.0",
+    "private": true,
+    "workspaces": [
+        "apps/*",
+        "services/*",
+        "packages/*"
+    ],
+    "scripts": {
+        "dev": "pnpm --parallel -r dev",
+        "build": "pnpm -r build",
+        "test": "pnpm -r test",
+        "lint": "pnpm -r lint",
+        "docker:up": "docker-compose up -d",
+        "docker:down": "docker-compose down",
+        "db:migrate": "cd packages/database && npx prisma migrate dev",
+        "db:studio": "cd packages/database && npx prisma studio",
+        "db:seed": "cd packages/database && npx prisma db seed"
+    },
+    "devDependencies": {
+        "typescript": "^5.3.3",
+        "prettier": "^3.1.1",
+        "eslint": "^8.56.0",
+        "@typescript-eslint/eslint-plugin": "^6.19.0",
+        "@typescript-eslint/parser": "^6.19.0"
+    },
+    "engines": {
+        "node": ">=20.0.0",
+        "pnpm": ">=8.0.0"
+    }
+}

@@ -1,0 +1,45 @@
+# Stage 1: Dependencies
+FROM node:20-alpine AS deps
+WORKDIR /app
+
+# Copy package files
+COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml ./
+COPY apps/express-api/package.json ./apps/express-api/
+COPY packages/database/package.json ./packages/database/
+
+# Install pnpm and dependencies
+RUN npm install -g pnpm && pnpm install --frozen-lockfile
+
+# Stage 2: Builder
+FROM node:20-alpine AS builder
+WORKDIR /app
+
+# Copy dependencies
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/apps/express-api/node_modules ./apps/express-api/node_modules
+
+# Copy source code
+COPY apps/express-api ./apps/express-api
+COPY packages/database ./packages/database
+COPY package.json pnpm-workspace.yaml ./
+
+# Generate Prisma client
+RUN cd packages/database && npx prisma generate
+
+# Build TypeScript
+RUN cd apps/express-api && npm run build
+
+# Stage 3: Runner
+FROM node:20-alpine AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+# Copy built application
+COPY --from=builder /app/apps/express-api/dist ./dist
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/packages/database ./packages/database
+
+EXPOSE 4000
+
+CMD ["node", "dist/index.js"]
